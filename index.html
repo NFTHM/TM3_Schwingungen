@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TM3 – Schwingung eines Ein-Massen-Systems</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#1d2733; --mute:#5c6b7a; --line:#d5dce4;
+    --blue:#1f6fb2; --orange:#d9731a; --green:#2a8f5b; --red:#c0392b; --grey:#8a97a5;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#12304d;color:#fff;padding:10px 18px}
+  header h1{margin:0;font-size:18px;font-weight:600}
+  header p{margin:2px 0 0;font-size:12.5px;opacity:.85}
+  main{display:grid;grid-template-columns:320px 1fr;gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+  @media(max-width:950px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .card h2{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+  fieldset{border:0;padding:0;margin:0 0 8px}
+  .row{display:grid;grid-template-columns:1fr 92px 52px;gap:6px;align-items:center;margin:3px 0}
+  .row label{font-size:13px}
+  .row .u{color:var(--mute);font-size:12.5px}
+  input[type=number]{width:100%;padding:3px 5px;border:1px solid var(--line);border-radius:4px;font:inherit}
+  input[type=number].bad{border-color:var(--red);background:#fdeceb}
+  select{width:100%;padding:4px;border:1px solid var(--line);border-radius:4px;font:inherit}
+  .btns{display:flex;gap:6px;margin-bottom:8px}
+  button{flex:1;padding:7px 4px;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:5px;font:inherit;font-weight:600;cursor:pointer}
+  button.sec{background:#fff;color:var(--blue)}
+  button:hover{filter:brightness(1.08)}
+  .eq{font-family:"Cambria Math",Cambria,serif;font-size:15px;text-align:center;padding:6px;background:#eef3f8;border-radius:5px;margin-bottom:8px}
+  .right{display:grid;gap:14px;grid-template-columns:minmax(260px,330px) 1fr;grid-template-areas:"anim plot" "kenn kenn" "vf vf"}
+  @media(max-width:1250px){.right{grid-template-columns:1fr;grid-template-areas:"anim" "plot" "kenn" "vf"}}
+  #cAnim{grid-area:anim} #cPlot{grid-area:plot} #cKenn{grid-area:kenn} #cVf{grid-area:vf}
+  canvas{width:100%;display:block}
+  #anim{height:460px} #plot{height:460px} #vf{height:300px}
+  .opts{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+  .opts span.sw{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
+  table{border-collapse:collapse;width:100%}
+  td{padding:3px 8px;border-bottom:1px solid #edf0f4;vertical-align:top}
+  td.v{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+  td.n{color:var(--mute);font-size:12.5px}
+  .kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:0 24px}
+  .msg{margin:6px 0 0;padding:6px 8px;border-radius:5px;font-size:13px;background:#fff6e0;border:1px solid #f0d58a}
+  .msg.err{background:#fdeceb;border-color:#e3a6a0}
+  .msg:empty{display:none}
+  .state{display:inline-block;padding:1px 8px;border-radius:10px;background:#e4f1ea;color:#1c6b44;font-weight:600;font-size:12.5px}
+  footer{max-width:1500px;margin:0 auto;padding:0 14px 20px;color:var(--mute);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Schwingung eines Ein-Massen-Systems (Feder – Dämpfer – Masse)</h1>
+  <p>Technische Mechanik 3 · Lehrunterstützung · harmonische Krafterregung, analytische Lösung</p>
+</header>
+
+<main>
+<!-- ============ Eingaben ============ -->
+<aside>
+  <div class="card">
+    <div class="btns">
+      <button id="bStart">▶ Start</button>
+      <button id="bStop" class="sec">⏸ Stopp</button>
+      <button id="bReset" class="sec">⟲ Reset</button>
+    </div>
+    <div class="eq">m·ẍ + d·ẋ + k·x = F₀·cos(Ω t)</div>
+
+    <fieldset>
+      <h2>Beispiel laden</h2>
+      <select id="preset">
+        <option value="">– Voreinstellung wählen –</option>
+        <option value="free0">Freie, ungedämpfte Schwingung</option>
+        <option value="sub">Freie, schwach gedämpfte Schwingung</option>
+        <option value="crit">Aperiodischer Grenzfall (D = 1)</option>
+        <option value="over">Kriechfall (D &gt; 1)</option>
+        <option value="forced">Erzwungen, gedämpft (Einschwingvorgang)</option>
+        <option value="beat">Schwebung (Ω ≈ ω₀, schwach gedämpft)</option>
+        <option value="res">Resonanz, ungedämpft (Ω = ω₀)</option>
+        <option value="resd">Resonanz, gedämpft (Ω = ω₀)</option>
+      </select>
+    </fieldset>
+
+    <fieldset>
+      <h2>Masse &amp; Feder</h2>
+      <div class="row"><label for="m">Masse m</label><input type="number" id="m" value="10" step="any" min="0"><span class="u">kg</span></div>
+      <div class="row"><label for="k">Federsteifigkeit k</label><input type="number" id="k" value="1000" step="any" min="0"><span class="u">N/m</span></div>
+    </fieldset>
+    <fieldset>
+      <h2>Dämpfung</h2>
+      <div class="row"><label for="d">Dämpfungskonst. d</label><input type="number" id="d" value="20" step="any" min="0"><span class="u">Ns/m</span></div>
+      <div class="row"><label for="Dd">oder Lehr’sches D</label><input type="number" id="Dd" step="any" min="0"><span class="u">–</span></div>
+    </fieldset>
+    <fieldset>
+      <h2>Erregung (F₀ = 0: keine)</h2>
+      <div class="row"><label for="F0">Kraftamplitude F₀</label><input type="number" id="F0" value="0" step="any"><span class="u">N</span></div>
+      <div class="row"><label for="Om">Erregerkreisfreq. Ω</label><input type="number" id="Om" value="5" step="any" min="0"><span class="u">rad/s</span></div>
+      <div class="row"><label for="eta">oder Frequenzverh. η</label><input type="number" id="eta" step="any" min="0"><span class="u">Ω/ω₀</span></div>
+    </fieldset>
+    <fieldset>
+      <h2>Anfangswerte (bei t = 0)</h2>
+      <div class="row"><label for="x0">Auslenkung x₀</label><input type="number" id="x0" value="50" step="any"><span class="u">mm</span></div>
+      <div class="row"><label for="v0">Geschwindigkeit v₀</label><input type="number" id="v0" value="0" step="any"><span class="u">mm/s</span></div>
+    </fieldset>
+    <fieldset>
+      <h2>Darstellung</h2>
+      <div class="row"><label for="Twin">Zeitfenster</label><input type="number" id="Twin" value="5" step="any" min="0.1"><span class="u">s</span></div>
+      <div class="row"><label for="speed">Ablauf-Tempo</label><input type="number" id="speed" value="1" step="0.1" min="0.05" max="10"><span class="u">× Echtzeit</span></div>
+    </fieldset>
+    <div id="msg" class="msg"></div>
+  </div>
+</aside>
+
+<!-- ============ Ausgaben ============ -->
+<section class="right">
+  <div class="card" id="cAnim"><h2>Animation</h2><canvas id="anim"></canvas></div>
+  <div class="card" id="cPlot">
+    <h2>Auslenkung x über der Zeit t</h2>
+    <canvas id="plot"></canvas>
+    <div class="opts">
+      <label><input type="checkbox" id="showP"> <span class="sw" style="border-color:var(--orange);border-top-style:dashed"></span>stationäre (partikuläre) Lösung</label>
+      <label><input type="checkbox" id="showH"> <span class="sw" style="border-color:var(--green);border-top-style:dotted"></span>Einschwing-/Eigenschwingungsanteil (homogen)</label>
+    </div>
+  </div>
+  <div class="card" id="cKenn">
+    <h2>Kenngrößen</h2>
+    <div class="kgrid"><table id="k1"></table><table id="k2"></table></div>
+  </div>
+  <div class="card" id="cVf">
+    <h2>Vergrößerungsfunktion V₁(η) bei Krafterregung</h2>
+    <canvas id="vf"></canvas>
+  </div>
+</section>
+</main>
+<footer>
+  Konventionen: x positiv nach oben, gemessen von der statischen Ruhelage (das Gewicht m·g verschiebt nur diese Ruhelage und beeinflusst die Schwingung nicht);
+  F(t) positiv nach oben. Es wird die exakte analytische Lösung x = x<sub>h</sub> + x<sub>p</sub> mit Anpassung an die Anfangswerte ausgewertet.
+</footer>
+
+<script>
+"use strict";
+const g = 9.81;
+const $ = id => document.getElementById(id);
+const fmt = (v, n = 4) => {
+  if (!isFinite(v)) return "∞";
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  if (a >= 1e5 || a < 1e-3) return v.toExponential(n - 1).replace(".", ",").replace("e", "·10^").replace("+", "");
+  return Number(v.toPrecision(n)).toString().replace(".", ",");
+};
+
+/* ---------------- Modell ---------------- */
+let P = null;          // Parameter + Kenngrößen
+let t = 0, running = false, last = 0;
+let ymaxRaw = 1;       // in mm
+
+function readParams() {
+  const num = id => { const e = $(id); const v = parseFloat(e.value); return v; };
+  const v = { m: num("m"), k: num("k"), d: num("d"), F0: num("F0"), Om: num("Om"),
+              x0: num("x0") / 1000, v0: num("v0") / 1000, Twin: num("Twin"), speed: num("speed") };
+  const bad = [];
+  const chk = (id, ok) => { $(id).classList.toggle("bad", !ok); if (!ok) bad.push(id); };
+  chk("m", v.m > 0); chk("k", v.k > 0); chk("d", v.d >= 0);
+  chk("F0", isFinite(v.F0)); chk("Om", v.Om >= 0);
+  chk("x0", isFinite(v.x0)); chk("v0", isFinite(v.v0));
+  chk("Twin", v.Twin > 0); chk("speed", v.speed > 0);
+  if (bad.length) return { error: "Ungültige Eingabe: m, k > 0; d, Ω ≥ 0; Zeitfenster und Tempo > 0; alle Felder ausfüllen." };
+  return v;
+}
+
+function derive(p) {
+  const w0 = Math.sqrt(p.k / p.m);
+  const D = p.d / (2 * Math.sqrt(p.k * p.m));
+  const delta = p.d / (2 * p.m);
+  const eta = p.Om / w0;
+  const q = {...p, w0, D, delta, eta};
+  q.dkrit = 2 * Math.sqrt(p.k * p.m);
+  q.wd = D < 1 ? w0 * Math.sqrt(1 - D * D) : NaN;
+  q.V = 1 / Math.sqrt((1 - eta * eta) ** 2 + (2 * D * eta) ** 2);
+  q.phi = Math.atan2(2 * D * eta, 1 - eta * eta);
+  q.xst = p.F0 / p.k;
+  q.xhat = q.xst * q.V;
+  q.resonant = D < 1e-9 && Math.abs(eta - 1) < 1e-6;
+  q.xG = p.m * g / p.k;
+  q.Lambda = (D > 0 && D < 1) ? 2 * Math.PI * D / Math.sqrt(1 - D * D) : NaN;
+  q.etaRes = D < Math.SQRT1_2 ? Math.sqrt(1 - 2 * D * D) : NaN;
+  q.Vmax = D > 0 && D < Math.SQRT1_2 ? 1 / (2 * D * Math.sqrt(1 - D * D)) : (D === 0 ? Infinity : 1);
+  // Anfangswerte -> Konstanten der homogenen Lösung
+  let xp0 = 0, vp0 = 0;
+  if (p.F0 !== 0 && !q.resonant) {
+    xp0 = q.xhat * Math.cos(q.phi);
+    vp0 = q.xhat * p.Om * Math.sin(q.phi);
+  }
+  const c0 = p.x0 - xp0, c1 = p.v0 - vp0;
+  q.c0 = c0; q.c1 = c1;
+  if (D < 1) { q.A = c0; q.B = (c1 + delta * c0) / q.wd; q.type = D === 0 ? "ungedämpft (D = 0)" : "unterkritisch gedämpft (D < 1)"; if (D === 0) q.B = c1 / w0; }
+  else if (D === 1 || Math.abs(D - 1) < 1e-9) { q.A = c0; q.B = c1 + delta * c0; q.type = "aperiodischer Grenzfall (D = 1)"; q.crit = true; }
+  else {
+    const w = w0 * Math.sqrt(D * D - 1);
+    q.s1 = -delta + w; q.s2 = -delta - w;
+    q.A = (c1 - q.s2 * c0) / (q.s1 - q.s2); q.B = c0 - q.A;
+    q.type = "überkritisch gedämpft / Kriechfall (D > 1)";
+  }
+  return q;
+}
+
+function xp(t) {
+  const q = P;
+  if (q.F0 === 0) return 0;
+  if (q.resonant) return q.F0 / (2 * q.m * q.w0) * t * Math.sin(q.w0 * t);
+  return q.xhat * Math.cos(q.Om * t - q.phi);
+}
+function xh(t) {
+  const q = P;
+  if (q.crit) return Math.exp(-q.delta * t) * (q.A + q.B * t);
+  if (q.D < 1) {
+    const e = Math.exp(-q.delta * t), w = q.D === 0 ? q.w0 : q.wd;
+    return e * (q.A * Math.cos(w * t) + q.B * Math.sin(w * t));
+  }
+  return q.A * Math.exp(q.s1 * t) + q.B * Math.exp(q.s2 * t);
+}
+const xt = t => xh(t) + xp(t);
+const Ft = t => P.F0 * Math.cos(P.Om * t);
+
+/* ---------------- Kenngrößen-Anzeige ---------------- */
+function row(n, v, u, note) {
+  return `<tr><td>${n}</td><td class="v">${v}${u ? " " + u : ""}</td><td class="n">${note || ""}</td></tr>`;
+}
+function showKennwerte() {
+  const q = P;
+  let a = "", b = "";
+  a += row("Ungedämpfte Eigenkreisfrequenz ω₀", fmt(q.w0), "rad/s", "√(k/m)");
+  a += row("Eigenfrequenz f₀ / Periodendauer T₀", fmt(q.w0 / 2 / Math.PI) + " Hz / " + fmt(2 * Math.PI / q.w0) + " s", "", "ω₀/2π");
+  a += row("Lehr’sches Dämpfungsmaß D", fmt(q.D), "", "d / (2√(km))");
+  a += row("Abklingkonstante δ", fmt(q.delta), "1/s", "d/(2m) = D·ω₀");
+  if (q.D < 1) {
+    a += row("Gedämpfte Eigenkreisfrequenz ω<sub>d</sub>", fmt(q.wd), "rad/s", "ω₀·√(1−D²)");
+    a += row("Gedämpfte Periodendauer T<sub>d</sub>", fmt(2 * Math.PI / q.wd), "s", "2π/ω<sub>d</sub>");
+  } else {
+    a += row("Gedämpfte Eigenkreisfrequenz ω<sub>d</sub>", "existiert nicht", "", "D ≥ 1: keine Schwingung, aperiodische Bewegung");
+  }
+  a += row("Kritische Dämpfung d<sub>krit</sub>", fmt(q.dkrit), "Ns/m", "2√(km)");
+  a += row("Logarithmisches Dekrement Λ", isNaN(q.Lambda) ? "–" : fmt(q.Lambda), "", "2πD/√(1−D²) = ln(x<sub>i</sub>/x<sub>i+1</sub>)");
+  a += `<tr><td>Bewegungstyp</td><td class="v" colspan="2"><span class="state">${q.type}</span></td></tr>`;
+
+  b += row("Statische Einsenkung durch Gewicht", fmt(q.xG * 1000), "mm", "m·g/k (Ruhelage, Bezug für x)");
+  if (q.F0 === 0) {
+    b += `<tr><td colspan="3" class="n">Keine Erregung (F₀ = 0): Vergrößerungsfaktor und Phasenwinkel entfallen.</td></tr>`;
+  } else {
+    b += row("Erregerkreisfrequenz Ω / Frequenzverhältnis η", fmt(q.Om) + " rad/s / " + fmt(q.eta), "", "η = Ω/ω₀");
+    b += row("Vergrößerungsfaktor V₁(η, D)", q.V > 1e6 ? "∞" : fmt(q.V), "", "1/√((1−η²)² + (2Dη)²) – stationär");
+    b += row("Statische Auslenkung durch F₀", fmt(q.xst * 1000), "mm", "x<sub>st</sub> = F₀/k");
+    b += row("Stationäre Amplitude x̂", q.resonant ? "wächst linear" : fmt(q.xhat * 1000), q.resonant ? "" : "mm", "x̂ = x<sub>st</sub>·V₁");
+    b += row("Phasenwinkel φ (Nacheilung)", fmt(q.phi * 180 / Math.PI) + "° (" + fmt(q.phi) + " rad)", "", "tan φ = 2Dη/(1−η²), x<sub>p</sub> = x̂·cos(Ωt−φ)");
+    b += row("Max. Vergrößerung V<sub>max</sub> bei η<sub>res</sub>", isNaN(q.etaRes) ? "kein Maximum (D ≥ 1/√2)" : (isFinite(q.Vmax) ? fmt(q.Vmax) : "∞") + " bei η = " + fmt(q.etaRes), "", "1/(2D√(1−D²)), η<sub>res</sub> = √(1−2D²)");
+  }
+  $("k1").innerHTML = a; $("k2").innerHTML = b;
+
+  const m = [];
+  if (q.D >= 1) m.push("D ≥ 1: Es gibt keine gedämpfte Eigenschwingung; die homogene Lösung klingt aperiodisch ab.");
+  if (q.F0 !== 0 && q.resonant) m.push("Ungedämpfte Resonanz (D = 0, η = 1): Die Amplitude wächst linear über alle Grenzen – nur theoretischer Grenzfall.");
+  else if (q.F0 !== 0 && q.D < 0.02 && Math.abs(q.eta - 1) < 0.05) m.push("Nahe Resonanz bei sehr schwacher Dämpfung: V₁ sehr groß, Einschwingvorgang dauert lange (Schwebung).");
+  if (q.F0 !== 0 && q.D > 0) m.push("Hinweis: V₁ beschreibt nur die stationäre Lösung. Mit Anfangswerten überlagert sich der abklingende Eigenschwingungsanteil (Einschwingvorgang).");
+  $("msg").className = "msg"; $("msg").innerHTML = m.join("<br>");
+}
+
+/* ---------------- Skalierung ---------------- */
+function niceCeil(v) {
+  if (!(v > 0)) return 1;
+  const e = Math.pow(10, Math.floor(Math.log10(v)));
+  const f = v / e;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e;
+}
+function niceStep(range, n) {
+  const raw = range / n, e = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / e;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * e;
+}
+function sampleMax(t0, t1) {
+  let mx = 0;
+  const N = 800;
+  for (let i = 0; i <= N; i++) {
+    const tt = t0 + (t1 - t0) * i / N;
+    mx = Math.max(mx, Math.abs(xt(tt)), $("showP").checked ? Math.abs(xp(tt)) : 0, $("showH").checked ? Math.abs(xh(tt)) : 0);
+  }
+  return mx * 1000;
+}
+function yScale() { return niceCeil(Math.max(ymaxRaw, 1e-6) * 1.12); }
+
+/* ---------------- Zeichnen ---------------- */
+function fit(c) {
+  const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const ctx = c.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, W: r.width, H: r.height };
+}
+
+function drawAnim() {
+  const { ctx, W, H } = fit($("anim"));
+  ctx.clearRect(0, 0, W, H);
+  const top = 24, yEq = top + H * 0.5;               // Mittelpunkt der Masse in Ruhelage
+  const swing = H * 0.30;                            // verfügbarer Hub (px) für ±ymax
+  const ys = yScale();
+  const sc = swing / ys;                             // px pro mm
+  const x = xt(t) * 1000;
+  const xc = Math.max(-ys * 1.15, Math.min(ys * 1.15, x));
+  const cy = yEq - xc * sc;
+  const bw = Math.min(110, W * 0.36), bh = 34 + Math.min(30, Math.log10(P.m + 1) * 12);
+  const cx = W / 2;
+  const bTop = cy - bh / 2;
+
+  // Decke
+  ctx.fillStyle = "#cfd6de"; ctx.fillRect(cx - bw * 0.9, top - 12, bw * 1.8, 12);
+  ctx.strokeStyle = "#5c6b7a"; ctx.lineWidth = 1;
+  for (let i = -8; i <= 8; i++) { ctx.beginPath(); ctx.moveTo(cx + i * bw * 0.11, top - 12); ctx.lineTo(cx + i * bw * 0.11 - 8, top - 22); ctx.stroke(); }
+  ctx.strokeStyle = "#3a4856"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - bw * 0.9, top); ctx.lineTo(cx + bw * 0.9, top); ctx.stroke();
+
+  // Feder (links)
+  const fx = cx - bw * 0.3, n = 10, y0 = top, y1 = bTop;
+  const len = y1 - y0, seg = len / (n + 1);
+  ctx.strokeStyle = "#1d2733"; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(fx, y0); ctx.lineTo(fx, y0 + seg / 2);
+  for (let i = 0; i < n; i++) ctx.lineTo(fx + (i % 2 ? -14 : 14), y0 + seg / 2 + seg * (i + 0.5));
+  ctx.lineTo(fx, y1 - seg / 2); ctx.lineTo(fx, y1); ctx.stroke();
+  ctx.fillStyle = "#1d2733"; ctx.font = "12px system-ui"; ctx.textAlign = "right"; ctx.fillText("k", fx - 20, (y0 + y1) / 2);
+
+  // Dämpfer (rechts): Zylinder fest an Decke, Kolbenstange an Masse
+  const dx = cx + bw * 0.3, cylL = Math.min(len * 0.55, (yEq - bh / 2 - top) * 0.6);
+  ctx.strokeStyle = "#1d2733"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(dx, top); ctx.lineTo(dx, top + 8); ctx.stroke();
+  ctx.fillStyle = "#e3e9ef"; ctx.fillRect(dx - 10, top + 8, 20, cylL); ctx.strokeRect(dx - 10, top + 8, 20, cylL);
+  const pistonY = Math.min(bTop - 4, top + 8 + cylL - 6);
+  ctx.beginPath(); ctx.moveTo(dx, bTop); ctx.lineTo(dx, Math.min(pistonY, bTop)); ctx.stroke();
+  const py = Math.max(top + 12, Math.min(top + 8 + cylL - 4, bTop - 10));
+  ctx.beginPath(); ctx.moveTo(dx, bTop); ctx.lineTo(dx, py); ctx.stroke();
+  ctx.fillStyle = "#1d2733"; ctx.fillRect(dx - 8, py - 2, 16, 4);
+  ctx.textAlign = "left"; ctx.fillText("d", dx + 14, top + 8 + cylL / 2);
+
+  // Masse
+  ctx.fillStyle = "#1f6fb2"; ctx.fillRect(cx - bw / 2, bTop, bw, bh);
+  ctx.strokeStyle = "#124a7a"; ctx.lineWidth = 2; ctx.strokeRect(cx - bw / 2, bTop, bw, bh);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 14px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("m = " + fmt(P.m, 3) + " kg", cx, cy); ctx.textBaseline = "alphabetic";
+
+  // Ruhelage + Skala
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = "#8a97a5"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx - bw * 0.85, yEq); ctx.lineTo(W - 4, yEq); ctx.stroke(); ctx.setLineDash([]);
+  const sx = W - 34;
+  ctx.strokeStyle = "#8a97a5"; ctx.beginPath(); ctx.moveTo(sx, yEq - ys * sc); ctx.lineTo(sx, yEq + ys * sc); ctx.stroke();
+  ctx.fillStyle = "#5c6b7a"; ctx.font = "11px system-ui"; ctx.textAlign = "right";
+  for (const f of [-1, -0.5, 0, 0.5, 1]) {
+    const yy = yEq - f * ys * sc;
+    ctx.beginPath(); ctx.moveTo(sx - 4, yy); ctx.lineTo(sx + 4, yy); ctx.stroke();
+    ctx.fillText(fmt(f * ys, 3), sx - 7, yy + 4);
+  }
+  ctx.textAlign = "left"; ctx.fillText("x in mm", sx - 40, yEq - ys * sc - 10);
+  ctx.fillText("stat. Ruhelage", 6, yEq - 4);
+
+  // Kraftpfeil
+  if (P.F0 !== 0) {
+    const f = Ft(t) / Math.abs(P.F0), L = f * 46, ax = cx + bw / 2 + 16;
+    ctx.strokeStyle = ctx.fillStyle = "#d9731a"; ctx.lineWidth = 3;
+    if (Math.abs(L) > 2) {
+      ctx.beginPath(); ctx.moveTo(ax, cy + bh / 2 + 0); ctx.lineTo(ax, cy + bh / 2 - L); ctx.stroke();
+      const dir = L > 0 ? -1 : 1, ty = cy + bh / 2 - L;
+      ctx.beginPath(); ctx.moveTo(ax, ty); ctx.lineTo(ax - 6, ty - dir * 9); ctx.lineTo(ax + 6, ty - dir * 9); ctx.closePath(); ctx.fill();
+    }
+    ctx.font = "12px system-ui"; ctx.textAlign = "left"; ctx.fillText("F(t) = " + fmt(Ft(t), 3) + " N", ax - 6, cy + bh / 2 + 18);
+  }
+  // Gewichtskraft-Hinweis
+  ctx.fillStyle = "#5c6b7a"; ctx.font = "11px system-ui"; ctx.textAlign = "left";
+  ctx.fillText("t = " + t.toFixed(2).replace(".", ",") + " s     x = " + fmt(x, 3) + " mm", 6, H - 8);
+  if (Math.abs(x) > ys * 1.15) { ctx.fillStyle = "#c0392b"; ctx.fillText("Auslenkung außerhalb des Darstellungsbereichs", 6, H - 24); }
+}
+
+function drawPlot() {
+  const { ctx, W, H } = fit($("plot"));
+  ctx.clearRect(0, 0, W, H);
+  const L = 62, R = 14, T = 16, B = 40, w = W - L - R, h = H - T - B;
+  const ys = yScale();
+  const tEnd = Math.max(P.Twin, t), tStart = tEnd - P.Twin;
+  const X = tt => L + (tt - tStart) / P.Twin * w;
+  const Y = v => T + h / 2 - v / ys * h / 2;           // v in mm
+
+  ctx.fillStyle = "#fbfcfd"; ctx.fillRect(L, T, w, h);
+  ctx.font = "11.5px system-ui"; ctx.lineWidth = 1;
+  // Gitter y
+  const ystep = niceStep(2 * ys, 8);
+  ctx.textAlign = "right"; ctx.fillStyle = "#5c6b7a";
+  for (let v = -Math.floor(ys / ystep) * ystep; v <= ys + 1e-9; v += ystep) {
+    const yy = Y(v); ctx.strokeStyle = Math.abs(v) < 1e-9 ? "#5c6b7a" : "#e3e8ee";
+    ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(L + w, yy); ctx.stroke();
+    ctx.fillText(fmt(v, 3), L - 6, yy + 4);
+  }
+  // Gitter x
+  const xstep = niceStep(P.Twin, 8);
+  ctx.textAlign = "center";
+  for (let v = Math.ceil(tStart / xstep) * xstep; v <= tEnd + 1e-9; v += xstep) {
+    const xx = X(v); ctx.strokeStyle = "#e3e8ee"; ctx.beginPath(); ctx.moveTo(xx, T); ctx.lineTo(xx, T + h); ctx.stroke();
+    ctx.fillText(fmt(+v.toFixed(10), 4), xx, T + h + 15);
+  }
+  ctx.strokeStyle = "#8a97a5"; ctx.strokeRect(L, T, w, h);
+  ctx.fillStyle = "#1d2733"; ctx.font = "12.5px system-ui";
+  ctx.fillText("t in s", L + w / 2, H - 6);
+  ctx.save(); ctx.translate(14, T + h / 2); ctx.rotate(-Math.PI / 2); ctx.fillText("x in mm (positiv nach oben)", 0, 0); ctx.restore();
+
+  const tCur = t;
+  const curve = (fn, color, dash, lw) => {
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, w, h); ctx.clip();
+    ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+    const t0 = Math.max(0, tStart), N = Math.max(300, Math.round(w));
+    for (let i = 0; i <= N; i++) {
+      const tt = t0 + (tCur - t0) * i / N; if (tCur <= t0) break;
+      const px = X(tt), py = Y(fn(tt) * 1000);
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.stroke(); ctx.restore();
+  };
+  if ($("showP").checked && P.F0 !== 0) curve(xp, "#d9731a", [7, 4], 1.8);
+  if ($("showH").checked) curve(xh, "#2a8f5b", [2, 3], 2);
+  curve(xt, "#1f6fb2", [], 2.4);
+
+  // aktueller Punkt
+  const cx = X(tCur), cy = Y(xt(tCur) * 1000);
+  if (cx >= L && cx <= L + w) {
+    ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(cx, Math.max(T, Math.min(T + h, cy)), 5, 0, 7); ctx.fill();
+  }
+  // Legende
+  ctx.font = "12px system-ui"; ctx.textAlign = "left"; ctx.fillStyle = "#1f6fb2"; ctx.fillText("— x(t) = x_h + x_p", L + 8, T + 14);
+}
+
+function drawVF() {
+  const { ctx, W, H } = fit($("vf"));
+  ctx.clearRect(0, 0, W, H);
+  const L = 50, R = 20, T = 14, B = 38, w = W - L - R, h = H - T - B;
+  const ex = 3, ey = 5;
+  const X = e => L + e / ex * w, Y = v => T + h - Math.min(v, ey) / ey * h;
+  const V = (e, D) => 1 / Math.sqrt((1 - e * e) ** 2 + (2 * D * e) ** 2);
+  ctx.font = "11.5px system-ui"; ctx.lineWidth = 1;
+  ctx.fillStyle = "#5c6b7a"; ctx.textAlign = "right";
+  for (let v = 0; v <= ey; v++) { ctx.strokeStyle = "#e3e8ee"; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + w, Y(v)); ctx.stroke(); ctx.fillText(v, L - 6, Y(v) + 4); }
+  ctx.textAlign = "center";
+  for (let e = 0; e <= ex + 1e-9; e += 0.5) { ctx.strokeStyle = "#e3e8ee"; ctx.beginPath(); ctx.moveTo(X(e), T); ctx.lineTo(X(e), T + h); ctx.stroke(); ctx.fillText(e, X(e), T + h + 15); }
+  ctx.strokeStyle = "#8a97a5"; ctx.strokeRect(L, T, w, h);
+  ctx.fillStyle = "#1d2733"; ctx.font = "12.5px system-ui"; ctx.fillText("η = Ω/ω₀", L + w / 2, H - 6);
+  ctx.save(); ctx.translate(13, T + h / 2); ctx.rotate(-Math.PI / 2); ctx.fillText("V₁", 0, 0); ctx.restore();
+
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, w, h); ctx.clip();
+  const line = (D, color, lw, dash) => {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath();
+    for (let i = 0; i <= 600; i++) { const e = ex * i / 600, v = V(e, D); i ? ctx.lineTo(X(e), Y(v)) : ctx.moveTo(X(e), Y(v)); }
+    ctx.stroke();
+  };
+  ctx.font = "11px system-ui";
+  [0.05, 0.1, 0.2, 0.3, 0.5, 0.707, 1].forEach(D => line(D, "#b9c3ce", 1));
+  line(P.D, "#1f6fb2", 2.6);
+  ctx.restore();
+  ctx.fillStyle = "#8a97a5"; ctx.textAlign = "left"; ctx.font = "11px system-ui";
+  ctx.fillText("graue Kurven: D = 0,05 · 0,1 · 0,2 · 0,3 · 0,5 · 0,707 · 1", L + 8, T + 14);
+  ctx.fillStyle = "#1f6fb2"; ctx.fillText("blau: aktuelles D = " + fmt(P.D, 3), L + 8, T + 28);
+  if (P.F0 !== 0) {
+    const e = Math.min(P.eta, ex), v = P.V;
+    ctx.fillStyle = "#d9731a"; ctx.beginPath(); ctx.arc(X(e), Y(v), 6, 0, 7); ctx.fill();
+    ctx.textAlign = e > ex * 0.7 ? "right" : "left";
+    ctx.fillText("Arbeitspunkt η = " + fmt(P.eta, 3) + ", V₁ = " + (v > 1e6 ? "∞" : fmt(v, 3)), X(e) + (e > ex * 0.7 ? -10 : 10), Math.max(T + 44, Y(v) - 8));
+  }
+}
+
+function draw() { if (!P) return; drawAnim(); drawPlot(); drawVF(); }
+
+/* ---------------- Steuerung ---------------- */
+function syncDerivedInputs(skip) {
+  // D <-> d und eta <-> Omega gegenseitig anzeigen
+  if (skip !== "Dd") $("Dd").value = +P.D.toPrecision(5);
+  if (skip !== "eta") $("eta").value = +P.eta.toPrecision(5);
+}
+function rebuild(skip) {
+  const p = readParams();
+  if (p.error) { $("msg").className = "msg err"; $("msg").textContent = p.error; P = null; return; }
+  P = derive(p);
+  syncDerivedInputs(skip);
+  t = 0; last = performance.now();
+  ymaxRaw = Math.max(sampleMax(0, P.Twin), Math.abs(P.x0) * 1000);
+  showKennwerte();
+  draw();
+}
+function frame(now) {
+  if (running && P) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    t += dt * P.speed;
+    ymaxRaw = Math.max(ymaxRaw, Math.abs(xt(t)) * 1000);
+    if ($("showP").checked) ymaxRaw = Math.max(ymaxRaw, Math.abs(xp(t)) * 1000);
+    if ($("showH").checked) ymaxRaw = Math.max(ymaxRaw, Math.abs(xh(t)) * 1000);
+    draw();
+  }
+  last = now;
+  requestAnimationFrame(frame);
+}
+
+["m", "k", "d", "F0", "Om", "x0", "v0", "Twin", "speed"].forEach(id => $(id).addEventListener("input", () => rebuild()));
+// D und eta als alternative Eingaben
+$("Dd").addEventListener("input", () => {
+  const D = parseFloat($("Dd").value), m = parseFloat($("m").value), k = parseFloat($("k").value);
+  if (D >= 0 && m > 0 && k > 0) { $("d").value = +(D * 2 * Math.sqrt(k * m)).toPrecision(6); rebuild("Dd"); }
+});
+$("eta").addEventListener("input", () => {
+  const e = parseFloat($("eta").value), m = parseFloat($("m").value), k = parseFloat($("k").value);
+  if (e >= 0 && m > 0 && k > 0) { $("Om").value = +(e * Math.sqrt(k / m)).toPrecision(6); rebuild("eta"); }
+});
+["showP", "showH"].forEach(id => $(id).addEventListener("change", () => { if (P) { ymaxRaw = Math.max(ymaxRaw, sampleMax(0, Math.max(P.Twin, t))); draw(); } }));
+$("bStart").onclick = () => { running = true; last = performance.now(); };
+$("bStop").onclick = () => { running = false; };
+$("bReset").onclick = () => { running = false; rebuild(); };
+window.addEventListener("resize", draw);
+
+const PRESETS = {
+  free0:  { m: 10, k: 1000, d: 0,   F0: 0,  Om: 5,  x0: 50, v0: 0, Twin: 5 },
+  sub:    { m: 10, k: 1000, d: 20,  F0: 0,  Om: 5,  x0: 50, v0: 0, Twin: 5 },
+  crit:   { m: 10, k: 1000, d: 200, F0: 0,  Om: 5,  x0: 50, v0: 0, Twin: 2 },
+  over:   { m: 10, k: 1000, d: 400, F0: 0,  Om: 5,  x0: 50, v0: 0, Twin: 3 },
+  forced: { m: 10, k: 1000, d: 40,  F0: 50, Om: 6,  x0: 50, v0: 0, Twin: 8 },
+  beat:   { m: 10, k: 1000, d: 1,   F0: 50, Om: 9,  x0: 0,  v0: 0, Twin: 20 },
+  res:    { m: 10, k: 1000, d: 0,   F0: 50, Om: 10, x0: 0,  v0: 0, Twin: 10 },
+  resd:   { m: 10, k: 1000, d: 20,  F0: 50, Om: 10, x0: 0,  v0: 0, Twin: 5 }
+};
+$("preset").addEventListener("change", e => {
+  const p = PRESETS[e.target.value]; if (!p) return;
+  for (const k in p) $(k).value = p[k];
+  $("speed").value = 1; rebuild();
+});
+
+// Anfangszustand: erzwungene gedämpfte Schwingung mit Einschwingvorgang
+(function init() {
+  $("preset").value = "forced";
+  const p = PRESETS.forced; for (const k in p) $(k).value = p[k];
+  rebuild();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
